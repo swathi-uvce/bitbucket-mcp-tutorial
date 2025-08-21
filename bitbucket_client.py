@@ -428,26 +428,60 @@ def create_client_from_env() -> BitbucketClient:
     Required environment variables:
     - BITBUCKET_USERNAME
     - BITBUCKET_APP_PASSWORD
+    - BITBUCKET_API_TYPE (cloud or server)
+    - BITBUCKET_REPOSITORY
+    
+    For cloud:
     - BITBUCKET_WORKSPACE
     
+    For server:
+    - BITBUCKET_PROJECT_KEY
+    
     Optional:
-    - BITBUCKET_API_BASE_URL (defaults to https://api.bitbucket.org/2.0)
+    - BITBUCKET_API_BASE_URL (defaults to https://api.bitbucket.org/2.0 for cloud)
     """
     username = os.getenv("BITBUCKET_USERNAME")
     app_password = os.getenv("BITBUCKET_APP_PASSWORD")
-    workspace = os.getenv("BITBUCKET_WORKSPACE")
-    base_url = os.getenv("BITBUCKET_API_BASE_URL", "https://api.bitbucket.org/2.0")
+    api_type = os.getenv("BITBUCKET_API_TYPE", "cloud").lower()
+    repository = os.getenv("BITBUCKET_REPOSITORY")
     
     if not username:
         raise ValueError("BITBUCKET_USERNAME environment variable is required")
     if not app_password:
         raise ValueError("BITBUCKET_APP_PASSWORD environment variable is required")
-    if not workspace:
-        raise ValueError("BITBUCKET_WORKSPACE environment variable is required")
+    if not repository:
+        raise ValueError("BITBUCKET_REPOSITORY environment variable is required")
     
-    return BitbucketClient(
-        username=username,
-        app_password=app_password,
-        workspace=workspace,
-        base_url=base_url
-    )
+    if api_type not in ["cloud", "server"]:
+        raise ValueError("BITBUCKET_API_TYPE must be either 'cloud' or 'server'")
+    
+    if api_type == "cloud":
+        workspace = os.getenv("BITBUCKET_WORKSPACE")
+        if not workspace:
+            raise ValueError("BITBUCKET_WORKSPACE environment variable is required for cloud API")
+        base_url = os.getenv("BITBUCKET_API_BASE_URL", "https://api.bitbucket.org/2.0")
+        
+        return BitbucketClient(
+            username=username,
+            app_password=app_password,
+            api_type=api_type,
+            workspace=workspace,
+            repository=repository,
+            base_url=base_url
+        )
+    else:  # server
+        project_key = os.getenv("BITBUCKET_PROJECT_KEY")
+        if not project_key:
+            raise ValueError("BITBUCKET_PROJECT_KEY environment variable is required for server API")
+        base_url = os.getenv("BITBUCKET_API_BASE_URL")
+        if not base_url:
+            raise ValueError("BITBUCKET_API_BASE_URL environment variable is required for server API")
+        
+        return BitbucketClient(
+            username=username,
+            app_password=app_password,
+            api_type=api_type,
+            project_key=project_key,
+            repository=repository,
+            base_url=base_url
+        )
